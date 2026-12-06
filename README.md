@@ -62,7 +62,7 @@ file already there is moved to `<name>.bak` first.
 
 | Skill | Use |
 |-------|-----|
-| `ship-pr` | Local lint/format/typecheck/test gauntlet, commit, push, open the PR |
+| `ship-pr` | One `lab git` call per step (start, ship, land) where light-labs' `lab` is installed; the local check runs before any push. By hand otherwise |
 | `plan-archive` | Fold a finished plan into the README, spec or `STATUS.md`; `git mv` it from `docs/plans/` to `docs/archive/YYYY-MM-DD-<slug>.md` |
 
 ## Prompts

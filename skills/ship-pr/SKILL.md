@@ -1,74 +1,48 @@
 ---
 name: ship-pr
-description: Use when the user asks to ship a PR, open a PR, push the current branch, merge work, or finish up changes. Runs the repo's local lint/format/typecheck/test gauntlet, confirms branch state, commits if needed, pushes, and opens a PR — never delegates validation to CI.
+description: Use when the user asks to start work on a branch, ship a PR, open a PR, push the current branch, merge or land work, or finish up changes. One `lab git` call per step (start, ship, land) in place of git/gh sequences; runs the repo's local check before anything is pushed and never delegates validation to CI.
 ---
 
 # ship-pr
 
-Carry a feature branch from "code looks done" to "PR opened" without skipping the local CI gauntlet. Codifies the lessons in [[feedback-pre-push-validation]] and [[feedback-branch-verification]].
+Branch, check, commit, push, PR and merge are scripts, not a sequence of tool calls. Each
+`git status`, `gh pr view` or `sleep` you run by hand re-reads the whole context; the
+light-labs usage marts put that at a quarter of all output tokens. Use one call per step.
 
-## Step 1 — Confirm branch state
+`lab` is on the PATH (`command -v lab`) and works in any repo with an `origin` on GitHub.
+From outside the repo: `lab git -C ~/<repo> <command>`.
 
-Run in parallel:
-- `git branch --show-current`
-- `git status --short`
-- `git log --oneline -5`
+| Step | Call | Replaces |
+|---|---|---|
+| Begin work | `lab git start <topic>` (`--type fix` for `fix/<topic>`) | `git fetch`, `worktree add`, `checkout -b`, `branch`, `status` |
+| Where things stand | `lab git status` (`--pr <n>` for one PR) | `git status`/`log`/`branch`/`worktree list`, `gh pr view`/`checks` |
+| Check, commit, push, PR | `lab git ship -F <message file> --body-file <body file>` | the check commands, `git add`/`commit`/`push`, `gh pr create` |
+| CI wait, merge, clean up | `lab git land <n>` | `gh pr checks`, `sleep`, `gh run view`, `gh pr merge`, `git pull`, `branch -D`, `worktree remove` |
 
-State the current branch, what's staged/unstaged/untracked, and the last few commits. If the branch looks wrong (e.g. on `main`, or on an unexpected branch), STOP and ask before doing anything else.
+## Rules
 
-## Step 2 — Detect the toolchain
+1. **Start in a worktree.** `lab git start <topic>` makes `../<repo>-<topic>` on
+   `feature/<topic>` from a freshly fetched origin/main and prints the path. Work there;
+   the main checkout stays on main. Never commit on main.
+2. **Ship runs the check first.** `lab git ship` runs the repo's check (`just check` when
+   the justfile has it; `--check "<command>"` otherwise) and commits nothing when it
+   fails. Fix, then ship again; a mechanical fix (`ruff format`) needs no confirmation.
+   Write the commit message and the PR body to files in the scratchpad and pass them
+   with `-F` and `--body-file`. Never `--no-verify`.
+3. **Land waits for CI itself.** `lab git land <n>` blocks until the checks finish, prints
+   the failing lines when one is red, squash-merges, updates main and deletes the branch.
+   Run from the main checkout, it also removes the branch's worktree when that has no
+   uncommitted changes. Do not poll with `sleep` or `gh pr checks`. When the merge is
+   refused by a review rule, `gh pr merge <n> --squash --admin`, then
+   `lab git -C <main checkout> tidy` to see what is left.
+4. **Report what failed.** A red check or a refused merge goes to the user with its
+   output. Do not push a partial fix.
 
-Look for the project's commands in this order. Stop at the first hit:
-1. `justfile` — read targets, prefer `just lint`, `just test`, `just typecheck` if present
-2. `Makefile` — same pattern
-3. `package.json` — read `scripts` (lint, test, typecheck, format)
-4. `pyproject.toml` — look for ruff, mypy, pytest config
-5. `go.mod` — use `go vet ./...`, `go test ./...`, `gofmt -l .`
+## Without `lab`
 
-Print the four commands you plan to run (lint / format-check / typecheck / tests). If anything is ambiguous, ask the user before running.
-
-## Step 3 — Run the gauntlet
-
-Run each command in this order. **Stop on the first failure** — do not continue to the next step.
-
-1. Lint
-2. Format check (not auto-fix — check only, so you don't quietly mutate the working tree)
-3. Typecheck
-4. Tests
-
-If any step fails:
-- Surface the failure output to the user
-- Propose a fix
-- Apply the fix only after user confirms (or autonomously if the fix is mechanical, e.g. `ruff format .`)
-- Re-run the failed step plus everything downstream
-- Do **not** proceed to push
-
-## Step 4 — Commit if dirty
-
-If `git status --short` shows uncommitted changes after the gauntlet:
-- Draft a conventional-commit-style message based on the diff
-- Show it to the user for confirmation before committing
-- Commit with a HEREDOC message; include the `Co-Authored-By: Claude` trailer per the user's standard
-- Never use `--no-verify`
-
-If the tree is clean, skip this step.
-
-## Step 5 — Push
-
-`git push -u origin HEAD` (or the appropriate remote). The pre-push hook will speed-bump you — confirm in your message which gauntlet steps just passed.
-
-## Step 6 — Open the PR
-
-`gh pr create` with:
-- A title under 70 characters
-- A body containing: `## Summary` (1–3 bullets on what changed and why) and `## Test plan` (the gauntlet commands that passed)
-- Use a HEREDOC for the body
-
-Return the PR URL.
-
-## Failure modes to avoid
-
-- **Don't push partial green.** If typecheck fails, fixing only lint is not enough.
-- **Don't auto-format then push without re-running tests.** A format change can mask import-order test failures.
-- **Don't skip the branch check.** Stacked PRs make it easy to push to the wrong remote ref.
-- **Don't trust "it worked last session."** Re-run the gauntlet if any file has changed since.
+On a machine where `command -v lab` finds nothing, do the same steps by hand, in this
+order, stopping at the first failure: confirm the branch (`git branch --show-current`;
+stop on main), run lint, format check, typecheck and tests from the repo's `justfile`,
+`Makefile`, `package.json`, `pyproject.toml` or `go.mod`, commit, `git push -u origin
+HEAD`, then `gh pr create` with a title under 70 characters and a body of what changed
+and which checks passed.

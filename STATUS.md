@@ -3,7 +3,7 @@
 Current state only; history is in git and the PRs. Update this file in the same PR as the
 work it describes.
 
-_Updated 2026-11-24._
+_Updated 2026-12-06._
 
 ## Now
 
@@ -12,6 +12,9 @@ _Updated 2026-11-24._
   `install.sh` merges hooks per event, so reruns are safe.
 - `claude/CLAUDE.md` and `skills/` (`ship-pr`, `plan-archive`) are symlinked into
   `~/.claude` by `install.sh`.
+- `ship-pr` uses `lab git start`/`ship`/`land` (light-labs) in every repo: git and GitHub
+  housekeeping was 13% of Claude's output tokens since 2026-10-26. The light-labs
+  scoreboard has the weekly share.
 - Plan convention: active in `docs/plans/<slug>.md`, done in
   `docs/archive/YYYY-MM-DD-<slug>.md` (the `plan-archive` skill).
 - rtk dropped and uninstalled; `install.sh` strips its hook from earlier installs.

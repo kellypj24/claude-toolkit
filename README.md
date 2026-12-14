@@ -62,7 +62,7 @@ file already there is moved to `<name>.bak` first.
 
 | Skill | Use |
 |-------|-----|
-| `ship-pr` | One `lab git` call per step (start, ship, land) where light-labs' `lab` is installed; the local check runs before any push. By hand otherwise |
+| `ship-pr` | One `lab` call per step (start, ship, land; `lab git ci`, `lab heavy wait`, `lab services status` for CI runs, waiting and local services) where light-labs' `lab` is installed; the local check runs before any push. By hand otherwise |
 | `plan-archive` | Fold a finished plan into the README, spec or `STATUS.md`; `git mv` it from `docs/plans/` to `docs/archive/YYYY-MM-DD-<slug>.md` |
 
 ## Prompts
